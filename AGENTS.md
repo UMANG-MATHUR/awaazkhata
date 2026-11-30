@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## AwaazKhata rules
+- Voice parsing lives in src/lib/parseVoiceEntry.ts as pure functions, tested in src/test/parseVoiceEntry.test.ts — keeps parsing deterministic and checkable without a browser.
+- Ledger persists in localStorage under `awaazkhata_v2`, validated on load (src/lib/ledger.ts); bump the key on schema change — avoids crashing on stale data.
+- Rajasthani uses `hi-IN` for speech APIs — browsers reject unknown language tags.
+- SpeechRecognition start/abort are guarded by an isListening ref in try/catch — prevents InvalidStateError on double taps or language switches.
