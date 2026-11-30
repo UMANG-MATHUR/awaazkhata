@@ -8,5 +8,5 @@ A zero-touch, mobile-first voice ledger built for Indian kirana store owners and
 
 1. Clone this repository:
    ```bash
-   git clone <this-repository-url>
-   cd <repository-name>
+   git clone <https://github.com/UMANG-MATHUR/awaazkhata.git>
+   cd <awaazkhata>
