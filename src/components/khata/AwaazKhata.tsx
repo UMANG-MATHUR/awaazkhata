@@ -141,7 +141,7 @@ export function AwaazKhata() {
   const receiptCustomer = receiptFor ? data.customers.find((c) => c.id === receiptFor) ?? null : null;
 
   return (
-    <div className="min-h-screen bg-background pb-[300px] text-foreground">
+    <div className="min-h-screen bg-background text-foreground">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto max-w-md px-4 pt-3">
@@ -164,7 +164,7 @@ export function AwaazKhata() {
               {tts.enabled && tts.available ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
             </button>
           </div>
-          <nav aria-label="Language" className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-3">
+          <nav aria-label="Language" className="no-scrollbar -mx-4 mt-3 flex justify-start gap-2 overflow-x-auto px-4 pb-3">
             {LANGS.map((l) => (
               <button
                 key={l.code}
@@ -183,7 +183,7 @@ export function AwaazKhata() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-md space-y-5 px-4 pt-5">
+      <main className="mx-auto max-w-md space-y-5 px-4 pt-5 pb-64">
         {/* Summary */}
         <section className="grid grid-cols-2 gap-3">
           <div className="rounded-[20px] bg-gradient-udhaar p-4 shadow-card">
@@ -304,8 +304,8 @@ export function AwaazKhata() {
           )}
         </div>
 
-        <div className="mt-2 rounded-t-[28px] border-t border-border bg-card pb-[max(env(safe-area-inset-bottom),12px)] shadow-dock">
-          <div className="mx-auto max-w-md space-y-3 px-4 pt-3">
+        <div className="mt-1 rounded-t-[28px] border-t border-border bg-card pb-[max(env(safe-area-inset-bottom),8px)] shadow-dock">
+          <div className="mx-auto max-w-md space-y-2 px-4 pt-2">
             {micBlocked && (
               <p className="flex items-start gap-2 rounded-full bg-warn-soft px-4 py-2 text-sm font-medium text-warn">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Mic blocked in preview mode — tap any sample chip below or type your command
@@ -321,13 +321,13 @@ export function AwaazKhata() {
             )}
 
             <div>
-              <p className="mb-1.5 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                 <Sparkles className="size-3.5" /> Test Voice Sample
               </p>
-              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+              <div className="no-scrollbar -mx-4 flex justify-start gap-2 overflow-x-auto px-4">
                 {lang.samples.map((s) => (
                   <button key={s} type="button" onClick={() => handleCommand(s)}
-                    className="w-64 shrink-0 rounded-2xl border border-border bg-secondary px-3 py-2 text-left text-sm leading-snug text-secondary-foreground active:scale-[0.98]">
+                    className="w-64 shrink-0 rounded-xl border border-border bg-secondary px-3 py-1.5 text-left text-[13px] leading-snug text-secondary-foreground active:scale-[0.98]">
                     “{s}”
                   </button>
                 ))}
@@ -339,10 +339,10 @@ export function AwaazKhata() {
                 type="button"
                 onClick={() => (mic.listening ? mic.stop() : mic.start())}
                 aria-label={mic.listening ? "Stop listening" : "Tap to Speak"}
-                className="relative grid size-16 shrink-0 place-items-center rounded-full bg-gradient-brand text-primary-foreground shadow-mic active:scale-95"
+                className="relative grid size-14 shrink-0 place-items-center rounded-full bg-gradient-brand text-primary-foreground shadow-mic active:scale-95"
               >
                 {!mic.listening && !micBlocked && <span className="absolute inset-0 rounded-full bg-primary animate-mic-ring" aria-hidden />}
-                {mic.listening ? <SoundWave /> : micBlocked ? <MicOff className="relative size-7" /> : <Mic className="relative size-7" />}
+                {mic.listening ? <SoundWave /> : micBlocked ? <MicOff className="relative size-6" /> : <Mic className="relative size-6" />}
               </button>
               <form className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-background pl-4 pr-1.5"
                 onSubmit={(e) => { e.preventDefault(); handleCommand(text); setText(""); }}>
@@ -351,7 +351,7 @@ export function AwaazKhata() {
                   onChange={(e) => setText(e.target.value)}
                   placeholder={mic.listening ? "Listening…" : "Type: Priya 120 rupaye udhaar"}
                   aria-label="Type a command"
-                  className="min-w-0 flex-1 bg-transparent py-3 text-base outline-hidden placeholder:text-muted-foreground"
+                  className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-hidden placeholder:text-muted-foreground"
                 />
                 <button type="submit" aria-label="Send" disabled={!text.trim()}
                   className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40">
