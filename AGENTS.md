@@ -33,4 +33,4 @@ use the editor.
 - Voice parsing lives in src/lib/parseVoiceEntry.ts as pure functions, tested in src/test/parseVoiceEntry.test.ts — keeps parsing deterministic and checkable without a browser.
 - Ledger persists in localStorage under `awaazkhata_v2`, validated on load (src/lib/ledger.ts); bump the key on schema change — avoids crashing on stale data.
 - Rajasthani uses `hi-IN` for speech APIs — browsers reject unknown language tags.
-- SpeechRecognition start/abort are guarded by an isListening ref in try/catch — prevents InvalidStateError on double taps or language switches.
+- SpeechRecognition start/stop/abort use session refs and try/catch; stop flushes one cumulative transcript on end, abort cancels it, and a 2500ms result debounce finishes speech — prevents duplicate entries and stale language-session races.

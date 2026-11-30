@@ -16,73 +16,131 @@ export function useSpeechRecognition(lang: string, onFinal: (text: string) => vo
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
   const [error, setError] = useState<MicError>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
   const recRef = useRef<AnyRec>(null);
   const isListeningRef = useRef(false);
-  const gotResultRef = useRef(false);
+  const stoppingRef = useRef(false);
+  const finalTranscriptRef = useRef("");
+  const interimTranscriptRef = useRef("");
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
 
   useEffect(() => { setSupported(!!getCtor()); }, []);
 
-  const stop = useCallback(() => {
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = null;
+  }, []);
+
+  // Abort is cancellation only: language switches and unmounts never commit stale speech.
+  const cancel = useCallback(() => {
+    clearSilenceTimer();
     const rec = recRef.current;
+    recRef.current = null;
+    isListeningRef.current = false;
+    stoppingRef.current = false;
+    finalTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
     if (rec) {
       try { rec.abort(); } catch { /* already stopped */ }
     }
-    recRef.current = null;
-    isListeningRef.current = false;
     setListening(false);
-  }, []);
+    setInterim("");
+  }, [clearSilenceTimer]);
 
-  // Language switch: abort any live session so the next start uses the new lang.
-  useEffect(() => stop, [lang, stop]);
+  // stop() flushes the browser's final result; onend owns the single commit.
+  const stop = useCallback(() => {
+    const rec = recRef.current;
+    if (!rec || !isListeningRef.current || stoppingRef.current) return;
+    clearSilenceTimer();
+    stoppingRef.current = true;
+    try { rec.stop(); } catch { rec.onend?.(); }
+  }, [clearSilenceTimer]);
+
+  useEffect(() => cancel, [lang, cancel]);
 
   const start = useCallback(() => {
     if (isListeningRef.current) return;
+    setError(null);
+    setErrorCode(null);
     const Ctor = getCtor();
     if (!Ctor) { setError("unsupported"); setSupported(false); return; }
     let rec: AnyRec;
     try { rec = new Ctor(); } catch { setError("unsupported"); return; }
     rec.lang = lang;
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = true;
     rec.maxAlternatives = 1;
-    gotResultRef.current = false;
+    finalTranscriptRef.current = "";
+    interimTranscriptRef.current = "";
+    stoppingRef.current = false;
+    setInterim("");
+    const finalParts = new Map<number, string>();
+    let sessionError: MicError = null;
+    let sessionErrorCode: string | null = null;
     rec.onresult = (e: AnyRec) => {
-      let fin = "", mid = "";
+      if (recRef.current !== rec) return;
+      // Results are cumulative: index each final segment to avoid duplicate ledger entries.
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
-        const txt = r?.[0]?.transcript ?? "";
-        if (r?.isFinal) fin += txt; else mid += txt;
+        if (r?.isFinal) finalParts.set(i, (r?.[0]?.transcript ?? "").trim());
       }
-      setInterim(mid || fin);
-      if (fin.trim()) { gotResultRef.current = true; onFinalRef.current(fin.trim()); }
+      finalTranscriptRef.current = [...finalParts.entries()].sort(([a], [b]) => a - b).map(([, text]) => text).filter(Boolean).join(" ");
+      const mids: string[] = [];
+      for (let i = 0; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (!r?.isFinal) mids.push(r?.[0]?.transcript ?? "");
+      }
+      interimTranscriptRef.current = mids.join(" ").trim();
+      const transcript = [finalTranscriptRef.current, interimTranscriptRef.current].filter(Boolean).join(" ");
+      setInterim(transcript);
+      if (transcript.trim() && !stoppingRef.current) {
+        clearSilenceTimer();
+        silenceTimerRef.current = setTimeout(stop, 2500);
+      }
     };
     rec.onerror = (e: AnyRec) => {
-      const err = e?.error;
-      if (err === "not-allowed" || err === "service-not-allowed") setError("blocked");
-      else if (err === "no-speech" || err === "audio-capture") setError("no-speech");
-      else if (err !== "aborted") setError("other");
+      if (recRef.current !== rec) return;
+      const code = typeof e?.error === "string" ? e.error : "unknown";
+      if (code === "aborted") return;
+      sessionErrorCode = code;
+      setErrorCode(code);
+      if (code === "not-allowed" || code === "service-not-allowed") sessionError = "blocked";
+      else if (code === "no-speech" || code === "audio-capture") sessionError = "no-speech";
+      else sessionError = "other";
+      // Empty-speech warnings wait for onend, after all results have arrived.
+      if (sessionError !== "no-speech") setError(sessionError);
     };
     rec.onend = () => {
-      isListeningRef.current = false;
+      if (recRef.current !== rec) return;
+      clearSilenceTimer();
       recRef.current = null;
-      setListening(false);
-      setInterim("");
-      setError((prev) => (prev === null && !gotResultRef.current ? "no-speech" : prev));
-    };
-    try {
-      rec.start();
-      recRef.current = rec;
-      isListeningRef.current = true;
-      setError(null);
-      setListening(true);
-    } catch {
       isListeningRef.current = false;
+      stoppingRef.current = false;
+      setListening(false);
+      // Some browsers end with only interim text; preserve it rather than losing the command.
+      finalTranscriptRef.current = [finalTranscriptRef.current, interimTranscriptRef.current].filter(Boolean).join(" ").trim();
+      setInterim("");
+      if (finalTranscriptRef.current.trim()) {
+        setError(sessionError === "no-speech" ? null : sessionError);
+        onFinalRef.current(finalTranscriptRef.current);
+      } else {
+        setError(sessionError ?? "no-speech");
+        setErrorCode(sessionErrorCode ?? "no-speech");
+      }
+    };
+    // Set guards before start(), including for synchronous browser callbacks.
+    recRef.current = rec;
+    isListeningRef.current = true;
+    setListening(true);
+    try { rec.start(); } catch (cause) {
+      cancel();
       setError("blocked");
+      setErrorCode(cause instanceof Error ? cause.name : "start-failed");
     }
-  }, [lang]);
+  }, [lang, cancel, clearSilenceTimer, stop]);
 
-  return { listening, interim, error, setError, supported, start, stop };
+  return { listening, interim, error, errorCode, setError, supported, start, stop, cancel };
 }

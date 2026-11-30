@@ -13,6 +13,7 @@ import {
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 interface ActiveEntry { parsed: ParsedEntry; txnId: string | null; createdCustomerId: string | null; problem: string | null }
 interface UndoState { txnId: string; createdCustomerId: string | null; key: number }
@@ -128,7 +129,7 @@ export function AwaazKhata() {
   }, [data]);
 
   const switchLang = (c: LangCode) => {
-    mic.stop();
+    mic.cancel();
     setLangCode(c);
     try { localStorage.setItem("awaazkhata_lang", c); } catch { /* ignore */ }
   };
@@ -290,7 +291,7 @@ export function AwaazKhata() {
           {(mic.listening || entry) && (
             <EntryCard
               key={entry?.txnId ?? entry?.parsed.raw ?? "live"}
-              entry={entry}
+              entry={mic.listening ? null : entry}
               listening={mic.listening}
               interim={mic.interim}
               creditLabel={lang.credit}
@@ -308,16 +309,28 @@ export function AwaazKhata() {
           <div className="mx-auto max-w-md space-y-2 px-4 pt-2">
             {micBlocked && (
               <p className="flex items-start gap-2 rounded-full bg-warn-soft px-4 py-2 text-sm font-medium text-warn">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Mic blocked in preview mode — tap any sample chip below or type your command
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <span>Mic unavailable — allow microphone access, tap a sample chip, or type your command
+                  {mic.errorCode && <span className="ml-1 text-xs text-muted-foreground">(error: {mic.errorCode})</span>}
+                </span>
               </p>
             )}
             {mic.error === "no-speech" && !micBlocked && (
               <div className="flex items-center justify-between gap-3 rounded-2xl bg-warn-soft px-4 py-2.5 text-warn">
-                <p className="min-w-0 text-sm font-medium">Shoor zyada hai — kripya phir se bolein / Too noisy — please repeat name and amount</p>
-                <button type="button" onClick={() => { mic.setError(null); mic.start(); }} className="shrink-0 rounded-full bg-warn px-3 py-1.5 text-sm font-bold text-primary-foreground">
+                <p className="min-w-0 text-sm font-medium">Shoor zyada hai — kripya phir se bolein / Too noisy — please repeat name and amount
+                  {mic.errorCode && <span className="ml-1 text-xs text-muted-foreground">(error: {mic.errorCode})</span>}
+                </p>
+                <Button type="button" onClick={mic.start} className="shrink-0 rounded-full bg-warn px-3 py-1.5 text-sm font-bold text-primary-foreground">
                   Retry Mic
-                </button>
+                </Button>
               </div>
+            )}
+
+            {mic.error === "other" && (
+              <p className="rounded-2xl bg-warn-soft px-4 py-2 text-sm font-medium text-warn">
+                Microphone interrupted — please try again.
+                {mic.errorCode && <span className="ml-1 text-xs text-muted-foreground">(error: {mic.errorCode})</span>}
+              </p>
             )}
 
             <div>
@@ -335,15 +348,17 @@ export function AwaazKhata() {
             </div>
 
             <div className="flex items-center gap-3">
-              <button
+              <Button
                 type="button"
                 onClick={() => (mic.listening ? mic.stop() : mic.start())}
-                aria-label={mic.listening ? "Stop listening" : "Tap to Speak"}
-                className="relative grid size-14 shrink-0 place-items-center rounded-full bg-gradient-brand text-primary-foreground shadow-mic active:scale-95"
+                aria-label={mic.listening ? "Listening... Tap to Finish" : "Tap to Speak"}
+                variant={mic.listening ? "destructive" : "default"}
+                className={cn("relative grid size-14 shrink-0 place-items-center rounded-full p-0 shadow-mic active:scale-95", !mic.listening && "bg-gradient-brand")}
               >
                 {!mic.listening && !micBlocked && <span className="absolute inset-0 rounded-full bg-primary animate-mic-ring" aria-hidden />}
+                {mic.listening && <span className="absolute inset-0 rounded-full bg-destructive animate-mic-ring" aria-hidden />}
                 {mic.listening ? <SoundWave /> : micBlocked ? <MicOff className="relative size-6" /> : <Mic className="relative size-6" />}
-              </button>
+              </Button>
               <form className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-background pl-4 pr-1.5"
                 onSubmit={(e) => { e.preventDefault(); handleCommand(text); setText(""); }}>
                 <input
@@ -359,7 +374,7 @@ export function AwaazKhata() {
                 </button>
               </form>
             </div>
-            <p className="text-center text-xs font-medium text-muted-foreground">{mic.listening ? `Listening in ${lang.native}…` : "Tap to Speak"}</p>
+            <p className="text-center text-xs font-medium text-muted-foreground">{mic.listening ? "Listening... Tap to Finish" : "Tap to Speak"}</p>
           </div>
         </div>
       </div>
@@ -408,7 +423,7 @@ function EntryCard(props: {
   return (
     <div className="rounded-[20px] border border-border bg-card p-4 shadow-card">
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-[15px] italic leading-snug text-muted-foreground">
+        <p role={listening ? "status" : undefined} aria-label={listening ? "Live transcript" : undefined} className="max-h-32 min-w-0 overflow-y-auto text-[15px] italic leading-snug text-muted-foreground">
           {listening && !p ? (interim || "Listening… bolo naam aur rakam") : `“${p?.raw ?? ""}”`}
         </p>
         {p && (
