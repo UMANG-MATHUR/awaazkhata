@@ -150,7 +150,7 @@ export function AwaazKhata() {
               <LogoMark />
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-extrabold tracking-tight text-primary">AwaazKhata</h1>
-                <p className="truncate text-xs font-medium text-muted-foreground">Bolo, aur khata likh gaya</p>
+                <p className="truncate text-xs font-medium text-muted-foreground">Voice-First Udhaar &amp; Billing Ledger</p>
               </div>
             </div>
             <button
