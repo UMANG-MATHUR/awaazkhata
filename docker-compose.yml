@@ -1,0 +1,11 @@
+services:
+  awaazkhata:
+    build: .
+    container_name: awaazkhata-app
+    ports:
+      - "5173:5173"
+    environment:
+      - NODE_ENV=development
+      - VITE_APP_NAME=AwaazKhata
+      - VITE_DEFAULT_LOCALE=hi-IN
+    restart: unless-stopped
